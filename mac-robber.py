@@ -87,10 +87,6 @@ def mode_to_string(mode):
 def process_item(dirpath, item):
     md5 = hashlib.md5()
     fname = os.path.join(dirpath, item)
-    if os.path.islink(fname) and status.st_size > 0:
-        fname_out = fname + " -> " + os.readlink(fname)
-    else:
-        fname_out = fname
     if args.exclude and (fname in args.exclude or dirpath in args.exclude):
         return
     try:
@@ -98,10 +94,12 @@ def process_item(dirpath, item):
             status = os.lstat(fname)
         else:
             status = os.stat(fname)
-    except IOError:
+    except (IOError, OSError):
         return
-    except OSError:
-        return
+    if os.path.islink(fname) and status.st_size > 0:
+        fname_out = fname + " -> " + os.readlink(fname)
+    else:
+        fname_out = fname
     if args.hashes and S_ISREG(status.st_mode):
         try:
             if not (fname.find("/proc/") != -1 and fname.endswith("/kcore")) and status.st_size > 0:

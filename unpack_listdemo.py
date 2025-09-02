@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 
 import pefile
 import binascii
@@ -24,7 +24,14 @@ import os
 
 def xorit(d,key):
 	kl=len(key)
-	return ''.join([chr(ord(c)^ord(key[i%kl])) for i,c in enumerate(d)])
+	if isinstance(d, bytes) and isinstance(key, bytes):
+		return bytes([c ^ key[i%kl] for i,c in enumerate(d)])
+	else:
+		if isinstance(d, str):
+			d = d.encode('latin-1')
+		if isinstance(key, str):
+			key = key.encode('latin-1')
+		return bytes([c ^ key[i%kl] for i,c in enumerate(d)])
 
 def unpackit(fn,args):
 	bfn=os.path.basename(fn)
@@ -36,15 +43,15 @@ def unpackit(fn,args):
 			flag_pesection=True
 			pe_section=section
 			if(args.info):
-				print "OK: %s - Found PE section - unpacking..." % (bfn)
-				print str(section).replace('\x00','')
+				print("OK: %s - Found PE section - unpacking..." % (bfn))
+				print(str(section).replace('\x00',''))
 			else:pass
 			break;
 		else:pass
 	else:pass
 
 	if not flag_pesection:
-		if(args.info): print "ERROR: %s - Can't unpack, missing '.pe' section." % (bfn)
+		if(args.info): print("ERROR: %s - Can't unpack, missing '.pe' section." % (bfn))
 		return None
 	else:
 		#print pe_section
@@ -53,25 +60,25 @@ def unpackit(fn,args):
 		f.seek(pe_section.PointerToRawData)
 		data = f.read(pe_section.SizeOfRawData)
 		f.close()
-		if(args.info):print "OK: %s - Read '.pe' section: %d bytes" % (bfn,len(data))
+		if(args.info):print("OK: %s - Read '.pe' section: %d bytes" % (bfn,len(data)))
 
 		#The last 4 bytes of the section are either a checksum or something similar.
 		someDword=struct.unpack("<I",data[-4:])[0]
 #		someDword2=struct.unpack(">HH",data[-4:])
-		if(args.info):print "OK: %s - Possible Checksum: 0x%08X" % (bfn,someDword)
+		if(args.info):print("OK: %s - Possible Checksum: 0x%08X" % (bfn,someDword))
 
 		#The buffer has a bunch of NULL's in the beginning. Get rid of them. Also get rid of the last 4 bytes.
-		data = data.strip('\x00')[:-4]
+		data = data.strip(b'\x00')[:-4]
 #		print binascii.hexlify(data)
-		if(args.info):print "OK: %s - Stripping NULLs - New Size: %d bytes" % (bfn,len(data))
+		if(args.info):print("OK: %s - Stripping NULLs - New Size: %d bytes" % (bfn,len(data)))
 
 		#The remaining bytes are base64 encoded. Decode them.
 		data = base64.b64decode(data)
-		if(args.info):print "OK: %s - Base64 Decode - New Size: %d bytes" % (bfn,len(data))
+		if(args.info):print("OK: %s - Base64 Decode - New Size: %d bytes" % (bfn,len(data)))
 
 		#The decoded bytes are null padded. Get rid of the extra NULLS at the end and the 24 byte header in the beginning.
-		decode_data_strip = data.rstrip('\x00')[24:]
-		if(args.info):print "OK: %s - Remove Header/Padding - New Size: %d bytes" % (bfn,len(decode_data_strip))
+		decode_data_strip = data.rstrip(b'\x00')[24:]
+		if(args.info):print("OK: %s - Remove Header/Padding - New Size: %d bytes" % (bfn,len(decode_data_strip)))
 #		print someDword,someDword2,len(data),pe_section.SizeOfRawData,len(decode_data),len(decode_data_strip),struct.unpack("<I",decode_data[:4])
 
 		#The remaining data is encrypted with a 13 byte XOR key. It is not known how this key is derived.
@@ -80,14 +87,14 @@ def unpackit(fn,args):
 		dl=len(decode_data_strip)
 		off=dl%13
 		thekey=decode_data_strip[-13-off:-off]
-		if(args.info):print "OK: %s - Guessed XORKEY: %s " % (bfn,binascii.hexlify(thekey))
+		if(args.info):print("OK: %s - Guessed XORKEY: %s " % (bfn,binascii.hexlify(thekey).decode('ascii')))
 		#print binascii.hexlify(xorit(decode_data_strip,thekey))
 		decrypted = xorit(decode_data_strip,thekey)
-		if(decrypted[:2] == "MZ"):
-			if(args.info):print "OK: %s - XORKEY correct: %s " % (bfn,binascii.hexlify(thekey))
+		if(decrypted[:2] == b"MZ"):
+			if(args.info):print("OK: %s - XORKEY correct: %s " % (bfn,binascii.hexlify(thekey).decode('ascii')))
 			return decrypted
 		else:
-			if(args.info):print "ERROR: %s - XORKEY incorrect: %s - %s" % (bfn,binascii.hexlify(thekey),binascii.hexlify(decrypted[:16]))
+			if(args.info):print("ERROR: %s - XORKEY incorrect: %s - %s" % (bfn,binascii.hexlify(thekey).decode('ascii'),binascii.hexlify(decrypted[:16]).decode('ascii')))
 		pass
 	pass
 pass
@@ -109,7 +116,7 @@ def main():
 		pass
 		output = unpackit(fn,args)
 		if(args.nodump==False and output!=None):
-			print "Unpacking to %s" % (ofn)
+			print("Unpacking to %s" % (ofn))
 			f = open(ofn,'wb')
 			f.write(output)
 			f.close()
