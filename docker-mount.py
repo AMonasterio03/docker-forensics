@@ -12,7 +12,7 @@
 # Copyright (c) 2016-2021 AT&T Open Source. All rights reserved.
 #
 
-from sys import *
+import sys
 import os
 import argparse
 from subprocess import call

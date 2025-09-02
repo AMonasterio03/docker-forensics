@@ -3,3 +3,6 @@ A collection of scripts to help with forensics on systems that have docker conta
 
 ## Important
 If using mac-robber.py prior to 1.5.2 please update as there is a major bug fixed with this release
+
+## Verification
+This line was added to verify repository access and PR creation functionality.
